@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IndSlots-style Demo (MVP)</title>
+  <style>
+    :root{--bg:#0f3f2f;--card:#144b3b;--accent:#ffd85a;--muted:#b3d6c7}
+    body{margin:0;font-family:Inter,system-ui,Arial;background:var(--bg);color:#fff}
+    header{display:flex;align-items:center;justify-content:space-between;padding:14px}
+    .logo{font-weight:800;color:var(--accent);font-size:22px}
+    .topbtn{background:#e7d9a6;border:none;padding:8px 12px;border-radius:8px;color:#0b3a2b}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px}
+    .card{background:linear-gradient(180deg,#1a6e56,#144b3b);border-radius:12px;padding:10px;text-align:center}
+    .card img{width:100%;height:110px;object-fit:cover;border-radius:8px}
+    .card h4{margin:8px 0 4px;font-size:14px}
+    .playbtn{background:var(--accent);border:none;padding:8px;border-radius:8px;font-weight:700}
+    footer{position:fixed;bottom:0;left:0;right:0;background:#0f3f2f;padding:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .wallet{background:#114433;padding:8px;border-radius:8px}
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center}
+    .modal .box{background:#072a1f;padding:18px;border-radius:10px;width:92%;max-width:420px}
+    .input{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #2c6a55;background:#083826;color:#fff}
+    .btn{background:var(--accent);border:none;padding:10px;border-radius:8px;width:100%;font-weight:700}
+    .small{font-size:13px;color:var(--muted)}
+    .note{font-size:12px;color:#cde8d8}
+    .center{text-align:center}
+    .nav{display:flex;gap:12px}
+    .withdraw-list{max-height:220px;overflow:auto;margin-top:8px}
+    .req{background:#0d5b44;padding:8px;border-radius:8px;margin-bottom:8px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">IndSlots Demo</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div class="wallet">Balance: ₹<span id="balance">0</span></div>
+      <button class="topbtn" id="btn-login">Login / Register</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid" id="gamesGrid"></section>
+  </main>
+
+  <footer>
+    <div class="nav">
+      <button class="topbtn" id="btn-deposit">Deposit</button>
+      <button class="topbtn" id="btn-withdraw">Withdraw</button>
+      <button class="topbtn" id="btn-requests">Withdraw Requests</button>
+    </div>
+    <div class="small">Demo: No real money. Use as prototype only.</div>
+  </footer>
+
+  <div class="modal" id="modal-login">
+    <div class="box">
+      <h3>Register / Login</h3>
+      <input class="input" id="inp-name" placeholder="Full name" />
+      <input class="input" id="inp-phone" placeholder="Phone (enter any)" />
+      <button class="btn" id="do-register">Register + ₹100 Bonus</button>
+      <div class="note">If you already registered, enter same phone & press Register to login.</div>
+      <div style="height:8px"></div>
+      <div class="center"><button class="topbtn" id="close-login">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-play">
+    <div class="box">
+      <h3 id="play-title">Play</h3>
+      <div class="center" style="margin:8px 0">
+        <div class="small">Bet amount</div>
+        <input id="play-bet" class="input" value="10" />
+      </div>
+      <div class="center">
+        <button class="btn" id="do-play">Spin / Play</button>
+      </div>
+      <div style="height:12px"></div>
+      <div id="play-result" class="center small"></div>
+      <div style="height:8px"></div>
+      <div class="center"><button class="topbtn" id="close-play">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-withdraw">
+    <div class="box">
+      <h3>Withdraw (simulate)</h3>
+      <input class="input" id="inp-upi" placeholder="UPI ID (example@upi)" />
+      <input class="input" id="inp-amt" placeholder="Amount to withdraw" />
+      <button class="btn" id="do-withdraw">Create Withdraw Request</button>
+      <div class="note">This demo only simulates a request. No real payout.</div>
+      <div style="height:8px"></div>
+      <div class="center"><button class="topbtn" id="close-withdraw">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-requests">
+    <div class="box">
+      <h3>Withdraw Requests</h3>
+      <div class="withdraw-list" id="withdrawList"></div>
+      <div style="height:8px"></div>
+      <div class="center"><button class="topbtn" id="close-requests">Close</button></div>
+    </div>
+  </div>
+
+<script>
+// Simple demo app - no backend. All data in localStorage.
+const games = [
+  {id:'g1',name:'Gold Rush',img:'https://picsum.photos/seed/g1/400/300'},
+  {id:'g2',name:'Bonus Hunter',img:'https://picsum.photos/seed/g2/400/300'},
+  {id:'g3',name:'Neko Fortune',img:'https://picsum.photos/seed/g3/400/300'},
+  {id:'g4',name:'Pirate Queen',img:'https://picsum.photos/seed/g4/400/300'},
+  {id:'g5',name:'Lucky Jaguar',img:'https://picsum.photos/seed/g5/400/300'},
+  {id:'g6',name:'Fruity Wheel',img:'https://picsum.photos/seed/g6/400/300'},
+  {id:'g7',name:'Shōgun',img:'https://picsum.photos/seed/g7/400/300'},
+  {id:'g8',name:'Fortune Pig',img:'https://picsum.photos/seed/g8/400/300'},
+  {id:'g9',name:'Crazy777',img:'https://picsum.photos/seed/g9/400/300'}
+];
+
+function $(id){return document.getElementById(id)}
+
+function renderGames(){
+  const grid = $('gamesGrid');
+  grid.innerHTML='';
+  games.forEach(g=>{
+    const div = document.createElement('div');div.className='card';
+    div.innerHTML = `<img src="${g.img}" alt="${g.name}" /><h4>${g.name}</h4><button class='playbtn' data-game='${g.id}'>Play</button>`;
+    grid.appendChild(div);
+  });
+}
+
+function loadUser(){
+  try{
+    const phone = localStorage.getItem('demo_user_phone');
+    if(!phone) return null;
+    const u = JSON.parse(localStorage.getItem('demo_user_' + phone));
+    return u;
+  }catch(e){return null}
+}
+
+function saveUser(user){
+  localStorage.setItem('demo_user_phone', user.phone);
+  localStorage.setItem('demo_user_' + user.phone, JSON.stringify(user));
+}
+
+function updateBalanceUI(){
+  const user = loadUser();
+  $('balance').innerText = user ? user.balance.toFixed(2) : '0.00';
+}
+
+// Register / login
+$('btn-login').addEventListener('click', ()=>{ $('modal-login').style.display='flex'; });
+$('close-login').addEventListener('click', ()=>{ $('modal-login').style.display='none'; });
+
+$('do-register').addEventListener('click', ()=>{
+  const name = $('inp-name').value.trim();
+  const phone = $('inp-phone').value.trim();
+  if(!phone){alert('Enter phone');return}
+  let user = loadUser();
+  if(user && user.phone===phone){
+    // login
+    alert('Logged in as ' + user.name);
+  } else {
+    // new register
+    const newUser = {name: name||('User'+phone.slice(-4)), phone, balance:100, requests:[], rounds:[] };
+    saveUser(newUser);
+    alert('Registered. ₹100 bonus credited to your wallet.');
+  }
+  $('modal-login').style.display='none';
+  updateBalanceUI();
+});
+
+// Play
+document.addEventListener('click', (e)=>{
+  if(e.target && e.target.matches('.playbtn')){
+    const gid = e.target.dataset.game;
+    const g = games.find(x=>x.id===gid);
+    if(!loadUser()){alert('Please register first');$('modal-login').style.display='flex';return}
+    $('play-title').innerText = 'Play — ' + g.name;
+    $('modal-play').style.display='flex';
+    $('do-play').dataset.game = gid;
+    $('play-result').innerText='';
+  }
+});
+
+$('close-play').addEventListener('click', ()=>{$('modal-play').style.display='none'});
+
+$('do-play').addEventListener('click', ()=>{
+  const user = loadUser();
+  if(!user){alert('Login first');return}
+  const bet = Math.max(1, Number($('play-bet').value)||10);
+  if(user.balance < bet){alert('Insufficient balance');return}
+  // simple random result: 60% lose, 35% small win (1.5x), 5% jackpot (10x)
+  const r = Math.random()*100;
+  let multiplier = 0;
+  if(r < 60) multiplier = 0; else if(r < 95) multiplier = 1.5; else multiplier = 10;
+  const win = +(bet * multiplier).toFixed(2);
+  user.balance = +(user.balance - bet + win).toFixed(2);
+  // store round
+  user.rounds = user.rounds || [];
+  user.rounds.push({time:Date.now(), bet, win, multiplier});
+  saveUser(user);
+  updateBalanceUI();
+  $('play-result').innerText = multiplier===0 ? `You lost ₹${bet}` : `You won ₹${(win - bet).toFixed(2)} (Return: ₹${win})`;
+});
+
+// Withdraw
+$('btn-withdraw').addEventListener('click', ()=>{$('modal-withdraw').style.display='flex'});
+$('close-withdraw').addEventListener('click', ()=>{$('modal-withdraw').style.display='none'});
+$('do-withdraw').addEventListener('click', ()=>{
+  const user = loadUser(); if(!user){alert('Login first');return}
+  const upi = $('inp-upi').value.trim();
+  let amt = Number($('inp-amt').value);
+  if(!upi || !amt || amt<=0){alert('Enter UPI and valid amount');return}
+  if(amt > user.balance){alert('Insufficient balance');return}
+  // in real app require KYC + admin approval + payout provider
+  const req = {id:'r'+Date.now(), time:Date.now(), amount:amt, upi, status:'pending'};
+  user.balance = +(user.balance - amt).toFixed(2);
+  user.requests = user.requests || [];
+  user.requests.push(req);
+  saveUser(user);
+  updateBalanceUI();
+  alert('Withdraw request created (simulated). Admin must approve and process UPI payout.');
+  $('modal-withdraw').style.display='none';
+});
+
+// Requests viewer
+$('btn-requests').addEventListener('click', ()=>{
+  const user = loadUser(); if(!user){alert('Login first');return}
+  $('withdrawList').innerHTML = '';
+  (user.requests||[]).forEach(r=>{
+    const d = document.createElement('div');d.className='req';
+    d.innerHTML = `<div><b>₹${r.amount}</b> — ${new Date(r.time).toLocaleString()}</div><div class='small'>UPI: ${r.upi}</div><div class='small'>Status: ${r.status}</div>`;
+    $('withdrawList').appendChild(d);
+  });
+  $('modal-requests').style.display='flex';
+});
+$('close-requests').addEventListener('click', ()=>{$('modal-requests').style.display='none'});
+
+// Deposit (simulate)
+$('btn-deposit').addEventListener('click', ()=>{
+  const user = loadUser(); if(!user){alert('Login first');return}
+  const add = Number(prompt('Enter amount to add (simulate):', 100));
+  if(!add || add<=0) return; user.balance = +(user.balance + add).toFixed(2); saveUser(user); updateBalanceUI(); alert('Simulated deposit added. In production integrate Razorpay/UPI.');
+});
+
+// On load
+renderGames(); updateBalanceUI();
+
+// Quick helper: if no user, set demo guest
+if(!loadUser()){
+  // leave anonymous until user registers
+}
+</script>
+</body>
+</html>
